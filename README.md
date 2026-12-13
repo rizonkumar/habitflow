@@ -36,7 +36,7 @@ sessions and health logs. Each day you show up becomes a square on your year.
 | | |
 | --- | --- |
 | Web | Next.js 16 (App Router, React Compiler), React 19, TypeScript, Tailwind CSS v4, TanStack Query v5, React Hook Form + Zod, Radix UI, cmdk, Hugeicons, @hello-pangea/dnd, date-fns, sonner |
-| API | Node.js, Express 5, MongoDB with Mongoose 9, Zod 4 validation, JWT access tokens with rotating refresh cookies, helmet, rate limiting |
+| API | Node.js, Express 5, MongoDB with Mongoose 9, Zod 4 validation, short-lived JWT access tokens and an httpOnly refresh cookie revoked on sign-out, helmet, rate limiting |
 | Quality | ESLint 9 flat config, Prettier, `node --test` unit tests for the domain logic (streaks, recurrence, board ordering, CSV, dates) |
 
 ## Architecture
