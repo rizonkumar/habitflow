@@ -48,7 +48,7 @@ export const Hero = () => (
               <Link href="/signup">Start free</Link>
             </Button>
             <Button asChild variant="secondary" size="lg">
-              <Link href="/login">Try the demo workspace</Link>
+              <Link href="/login">Sign in</Link>
             </Button>
           </div>
         </div>

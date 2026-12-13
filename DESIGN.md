@@ -10,7 +10,7 @@ component disagrees with this file, this file wins and the code is fixed.
 - **Audience:** individuals and small teams who plan in the morning, work in
   blocks and check in at night. Keyboard users first.
 - **Primary action:** in the app, get today's work done and tick it off.
-  On the homepage, start a workspace or open the demo.
+  On the homepage, create a workspace or sign in.
 - **Adjectives:** calm, exact, quietly warm, fast, honest.
 - **Essence:** _graphite, one ember._
 
