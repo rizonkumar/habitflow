@@ -76,7 +76,7 @@ Requirements: Node 20+ and MongoDB 7+.
 cd backend
 cp .env.example .env          # set JWT_SECRET and JWT_REFRESH_SECRET
 npm install
-npm run seed                  # optional: demo workspace (demo@habitflow.app / habitflow-demo)
+npm run seed                  # optional: sample data for local development
 npm run dev                   # http://localhost:4000
 
 # Web

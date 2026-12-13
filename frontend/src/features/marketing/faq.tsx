@@ -7,11 +7,6 @@ const QUESTIONS = [
     answer: "Yes. Every feature is open to every account, and the code is on GitHub if you'd rather run it yourself.",
   },
   {
-    question: "Can I look around before signing up?",
-    answer:
-      "Sign in with the demo workspace from the login page. It's filled with five months of tasks, habits, focus sessions and health logs so you can see how it feels in use.",
-  },
-  {
     question: "Does it work for a team?",
     answer:
       "Projects are shared. Invite people by email as admins, editors or viewers, assign cards and filter the board to what's yours. Personal tasks, habits and health stay private to you.",

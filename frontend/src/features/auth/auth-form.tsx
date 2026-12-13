@@ -28,8 +28,6 @@ type Values = { name?: string; email: string; password: string };
 /** Only follow ?next= to a path inside the app. */
 const safeNext = (next: string | null) => (next?.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
 
-const DEMO = { email: "demo@habitflow.app", password: "habitflow-demo" };
-
 export const AuthForm = ({ mode }: { mode: Mode }) => {
   const router = useRouter();
   const params = useSearchParams();
@@ -45,7 +43,6 @@ export const AuthForm = ({ mode }: { mode: Mode }) => {
     register,
     handleSubmit,
     setError,
-    setValue,
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(mode === "login" ? loginSchema : signupSchema),
@@ -146,24 +143,6 @@ export const AuthForm = ({ mode }: { mode: Mode }) => {
           {mode === "login" ? "Sign in" : "Create account"}
         </Button>
       </form>
-
-      {mode === "login" && (
-        <button
-          type="button"
-          onClick={() => {
-            setValue("email", DEMO.email);
-            setValue("password", DEMO.password);
-            login.mutate(DEMO);
-          }}
-          className="-mt-3 flex items-center justify-between rounded-md border border-dashed border-border-strong px-3 py-2.5 text-left text-sm text-fg-muted transition-colors hover:border-fg-subtle hover:text-fg"
-        >
-          <span>
-            <span className="font-medium text-fg">Try the demo workspace</span>
-            <span className="block text-xs text-fg-subtle">Seeded with five months of habits, tasks and focus</span>
-          </span>
-          <Icon name="arrowRight" size={16} />
-        </button>
-      )}
 
       <p className="text-sm text-fg-muted">
         {mode === "login" ? "New to HabitFlow? " : "Already have an account? "}
