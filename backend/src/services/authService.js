@@ -1,142 +1,77 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { User } from "../models/userModel.js";
-import { appError } from "../errors/appError.js";
+import { fail } from "../errors/appError.js";
+import { errors } from "../constants/errors.js";
 import { appConfig } from "../config/env.js";
-import { authErrors } from "../constants/authConstants.js";
 
-const emailInUse = async (email) => {
-  const existing = await User.findOne({ email });
-  return Boolean(existing);
-};
+const BCRYPT_ROUNDS = 12;
 
-const hashPassword = async (password) => bcrypt.hash(password, 10);
+/**
+ * A real hash compared against when the email is unknown, so a failed login
+ * takes the same time whether or not the account exists.
+ */
+const TIMING_DUMMY_HASH = bcrypt.hashSync("timing-equaliser", BCRYPT_ROUNDS);
 
-const signAccessToken = (userId) =>
-  jwt.sign({ sub: userId }, appConfig.jwtSecret, {
+const issueTokens = (user) => ({
+  accessToken: jwt.sign({ sub: user.id }, appConfig.jwtSecret, {
     expiresIn: `${appConfig.accessTokenTtlMinutes}m`,
-  });
-
-const signRefreshToken = (userId, version) =>
-  jwt.sign({ sub: userId, ver: version }, appConfig.jwtRefreshSecret, {
-    expiresIn: `${appConfig.refreshTokenTtlDays}d`,
-  });
-
-const issueTokens = (user) => {
-  const accessToken = signAccessToken(user.id);
-  const refreshToken = signRefreshToken(user.id, user.refreshTokenVersion);
-  return { accessToken, refreshToken };
-};
+  }),
+  refreshToken: jwt.sign(
+    { sub: user.id, ver: user.refreshTokenVersion },
+    appConfig.jwtRefreshSecret,
+    { expiresIn: `${appConfig.refreshTokenTtlDays}d` },
+  ),
+});
 
 export const signUp = async ({ name, email, password }) => {
-  if (!name?.trim() || !email?.trim() || !password) {
-    throw appError(
-      authErrors.missingFields.status,
-      authErrors.missingFields.message
-    );
-  }
+  if (await User.exists({ email })) throw fail(errors.auth.emailInUse);
 
-  const emailTaken = await emailInUse(email);
-  if (emailTaken) {
-    throw appError(authErrors.emailInUse.status, authErrors.emailInUse.message);
-  }
-
-  if (password.length < 8) {
-    throw appError(
-      authErrors.weakPassword.status,
-      authErrors.weakPassword.message
-    );
-  }
-
-  const passwordHash = await hashPassword(password);
-
-  const user = await User.create({
-    name: name.trim(),
-    email: email.trim().toLowerCase(),
-    passwordHash,
-  });
-
-  const tokens = issueTokens(user);
-  return { user, tokens };
+  const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  const user = await User.create({ name, email, passwordHash });
+  return { user, tokens: issueTokens(user) };
 };
 
 export const logIn = async ({ email, password }) => {
-  if (!email?.trim() || !password) {
-    throw appError(
-      authErrors.badCredentials.status,
-      authErrors.badCredentials.message
-    );
-  }
-
-  const user = await User.findOne({ email: email.trim().toLowerCase() });
-  if (!user) {
-    throw appError(
-      authErrors.badCredentials.status,
-      authErrors.badCredentials.message
-    );
-  }
-
-  const matches = await bcrypt.compare(password, user.passwordHash);
-  if (!matches) {
-    throw appError(
-      authErrors.badCredentials.status,
-      authErrors.badCredentials.message
-    );
-  }
-
-  const tokens = issueTokens(user);
-  return { user, tokens };
+  const user = await User.findOne({ email }).select("+passwordHash");
+  const matches = await bcrypt.compare(password, user?.passwordHash ?? TIMING_DUMMY_HASH);
+  if (!user || !matches) throw fail(errors.auth.badCredentials);
+  return { user, tokens: issueTokens(user) };
 };
 
 export const getCurrentUser = async (userId) => {
-  const user = await User.findById(userId).select("-passwordHash");
-  if (!user) {
-    throw appError(authErrors.notFound.status, authErrors.notFound.message);
+  const user = await User.findById(userId);
+  if (!user) throw fail(errors.auth.notFound);
+  return user;
+};
+
+export const updateProfile = async (userId, { name, preferences }) => {
+  const user = await getCurrentUser(userId);
+  if (name !== undefined) user.name = name;
+  if (preferences) {
+    for (const [key, value] of Object.entries(preferences)) {
+      if (value !== undefined) user.preferences[key] = value;
+    }
   }
+  await user.save();
   return user;
 };
 
 export const refreshSession = async (refreshToken) => {
+  let payload;
   try {
-    const payload = jwt.verify(refreshToken, appConfig.jwtRefreshSecret);
-    const user = await User.findById(payload.sub);
-    if (!user) {
-      throw appError(
-        authErrors.invalidToken.status,
-        authErrors.invalidToken.message
-      );
-    }
-    if (user.refreshTokenVersion !== payload.ver) {
-      throw appError(
-        authErrors.invalidToken.status,
-        authErrors.invalidToken.message
-      );
-    }
-    const tokens = issueTokens(user);
-    return { user, tokens };
+    payload = jwt.verify(refreshToken, appConfig.jwtRefreshSecret);
   } catch {
-    throw appError(
-      authErrors.invalidToken.status,
-      authErrors.invalidToken.message
-    );
+    throw fail(errors.auth.invalidToken);
   }
+  const user = await User.findById(payload.sub);
+  if (!user || user.refreshTokenVersion !== payload.ver) {
+    throw fail(errors.auth.invalidToken);
+  }
+  return { user, tokens: issueTokens(user) };
 };
 
+/** Sign out everywhere: every refresh token issued so far stops working. */
 export const revokeRefresh = async (userId) => {
   await User.findByIdAndUpdate(userId, { $inc: { refreshTokenVersion: 1 } });
-};
-
-export const searchUserByEmail = async (email) => {
-  const user = await User.findOne({ email: email.toLowerCase().trim() }).select(
-    "name email avatarUrl"
-  );
-  if (!user) {
-    return null;
-  }
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    avatarUrl: user.avatarUrl || "",
-  };
 };

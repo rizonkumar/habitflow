@@ -1,40 +1,54 @@
 import { z } from "zod";
+import { isoDate, objectId, params, priority, requiredText, tags, text } from "./common.js";
 
-const projectParam = z.object({ projectId: z.string().min(1) });
-const taskParam = z.object({ taskId: z.string().min(1) });
+const projectParams = { projectId: objectId };
+const taskParams = { taskId: objectId };
+const columnParams = { projectId: objectId, columnId: objectId };
 
-export const projectOnlySchema = z.object({ params: projectParam });
-export const taskOnlySchema = z.object({ params: taskParam });
+export const boardSchema = params(projectParams);
 
-export const createTaskSchema = z.object({
-  params: projectParam,
+export const createTaskSchema = params(projectParams).extend({
   body: z.object({
-    title: z.string().min(1),
-    description: z.string().optional(),
-    statusColumnId: z.string().min(1),
-    assigneeId: z.string().optional(),
-    priority: z.enum(["low", "medium", "high"]).optional(),
-    tags: z.array(z.string()).optional(),
-    dueDate: z.string().datetime().optional(),
+    title: requiredText(200),
+    description: text(5000).optional(),
+    statusColumnId: objectId,
+    assigneeId: objectId.nullable().optional(),
+    priority: priority.optional(),
+    tags: tags.optional(),
+    dueDate: isoDate.nullable().optional(),
   }),
 });
 
-export const moveTaskSchema = z.object({
-  params: taskParam,
+export const updateTaskSchema = params(taskParams).extend({
   body: z.object({
-    statusColumnId: z.string().optional(),
-    order: z.number().optional(),
+    title: requiredText(200).optional(),
+    description: text(5000).optional(),
+    priority: priority.optional(),
+    tags: tags.optional(),
+    dueDate: isoDate.nullable().optional(),
+    assigneeId: objectId.nullable().optional(),
   }),
 });
 
-export const updateTaskSchema = z.object({
-  params: taskParam,
+export const moveTaskSchema = params(taskParams).extend({
   body: z.object({
-    title: z.string().min(1),
-    description: z.string().optional(),
-    priority: z.enum(["low", "medium", "high"]).optional(),
-    tags: z.array(z.string()).optional(),
-    dueDate: z.string().datetime().optional(),
-    assigneeId: z.string().optional(),
+    statusColumnId: objectId.optional(),
+    order: z.number().int().min(0).optional(),
   }),
 });
+
+export const taskSchema = params(taskParams);
+
+export const createColumnSchema = params(projectParams).extend({
+  body: z.object({ name: requiredText(40), isDone: z.boolean().default(false) }),
+});
+
+export const updateColumnSchema = params(columnParams).extend({
+  body: z.object({
+    name: requiredText(40).optional(),
+    isDone: z.boolean().optional(),
+    order: z.number().int().min(0).optional(),
+  }),
+});
+
+export const columnSchema = params(columnParams);
