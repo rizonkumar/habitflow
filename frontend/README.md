@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HabitFlow web
 
-## Getting Started
-
-First, run the development server:
+The Next.js 16 front end for HabitFlow. See the [root README](../README.md)
+for the product and how to run the API, and [DESIGN.md](../DESIGN.md) for
+the design system.
 
 ```bash
+cp .env.example .env.local
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Layout
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+src/
+  app/              routes: (app) behind auth, (auth) sign-in pages, the homepage, 404 and error pages, icons and OG image
+  components/
+    ui/             the design system: Button, Field, Dialog, Sheet, Select, Menu, Segmented, TickGrid, StatStrip, states…
+    layout/         app shell, sidebar, command palette, quick add, shortcuts
+    brand/          logo
+  features/<area>/  each area's API hooks, views and forms: auth, todos, calendar, board, projects, habits, focus, health, settings, marketing
+  hooks/            use-hotkeys, use-mounted
+  lib/              api client, env (Zod-validated), dates, types, cn
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Conventions
 
-## Learn More
+- Server state lives in TanStack Query (one `api.ts` per feature); UI state
+  that outlives a component lives in small zustand stores.
+- Forms use React Hook Form with Zod schemas; server validation issues map
+  back onto fields.
+- Components take tokens, never raw colours: `bg-surface`, `text-fg-muted`,
+  `border-border`, `bg-accent`.
+- Every view handles loading (a shaped skeleton), empty (with the next step)
+  and error (with retry).
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | API origin |
+| `NEXT_PUBLIC_SITE_URL` | Canonical URL for metadata, sitemap and OG |
+| `NEXT_PUBLIC_REPO_URL` | Source link on the homepage |
