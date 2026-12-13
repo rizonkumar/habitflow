@@ -12,7 +12,7 @@ const streakSchema = new mongoose.Schema(
     longestStreak: { type: Number, default: 0 },
     lastActiveDate: { type: Date },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 export const Streak = mongoose.model("Streak", streakSchema);

@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { HEALTH_TYPES, MEAL_TYPES, SLEEP_QUALITIES } from "../constants/enums.js";
 
 const healthLogSchema = new mongoose.Schema(
   {
@@ -9,7 +10,7 @@ const healthLogSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["water", "gym", "sleep", "diet", "custom"],
+      enum: HEALTH_TYPES,
       required: true,
     },
     date: { type: Date, required: true },
@@ -25,9 +26,9 @@ const healthLogSchema = new mongoose.Schema(
     bedtime: { type: Date },
     wakeTime: { type: Date },
     sleepDurationMinutes: { type: Number },
-    quality: { type: String, enum: ["low", "good", "excellent"] },
+    quality: { type: String, enum: SLEEP_QUALITIES },
 
-    mealType: { type: String, enum: ["breakfast", "lunch", "dinner", "snack"] },
+    mealType: { type: String, enum: MEAL_TYPES },
     calories: { type: Number },
     protein: { type: Number },
     carbs: { type: Number },
@@ -38,7 +39,9 @@ const healthLogSchema = new mongoose.Schema(
     value: { type: Number },
     unit: { type: String },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
+
+healthLogSchema.index({ userId: 1, date: -1 });
 
 export const HealthLog = mongoose.model("HealthLog", healthLogSchema);

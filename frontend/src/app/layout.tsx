@@ -1,37 +1,35 @@
-import type { Metadata } from "next";
-import { Red_Hat_Text } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { ThemeProvider } from "../components/theme/ThemeProvider";
-import { ToastContainer } from "../components/ui/Toast";
+import { Providers } from "./providers";
+import { env } from "@/lib/env";
 
-const redHatText = Red_Hat_Text({
-  variable: "--font-red-hat",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
+const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"], display: "swap" });
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], display: "swap" });
+
+const description = "Tasks, habits, focus sessions and health logs in one calm, keyboard-first workspace.";
 
 export const metadata: Metadata = {
-  title: "HabitFlow",
-  description: "Minimal productivity hub",
-  icons: {
-    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
-    shortcut: ["/favicon.svg"],
-  },
+  metadataBase: new URL(env.siteUrl),
+  title: { default: "HabitFlow: tasks, habits and focus in one place", template: "%s · HabitFlow" },
+  description,
+  applicationName: "HabitFlow",
+  openGraph: { type: "website", siteName: "HabitFlow", title: "HabitFlow", description },
+  twitter: { card: "summary_large_image", title: "HabitFlow", description },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f9fafb" },
+    { media: "(prefers-color-scheme: dark)", color: "#141518" },
+  ],
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={redHatText.variable} suppressHydrationWarning>
-      <body className="antialiased bg-background text-foreground">
-        <ThemeProvider>
-          {children}
-          <ToastContainer />
-        </ThemeProvider>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
+      <body>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

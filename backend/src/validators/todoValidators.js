@@ -1,56 +1,45 @@
 import { z } from "zod";
+import { isoDate, objectId, params, priority, requiredText, tags, text } from "./common.js";
+import { TODO_STATUSES } from "../constants/enums.js";
+import { RECURRENCE_FREQUENCIES } from "../domain/recurrence.js";
 
-const idParam = z.object({ todoId: z.string().min(1) });
+const todoParams = { todoId: objectId };
 
-const prioritySchema = z.preprocess(
-  (value) => (typeof value === "string" ? value.toLowerCase() : value),
-  z.enum(["low", "medium", "high"])
-);
+const recurrence = z
+  .object({
+    frequency: z.enum(RECURRENCE_FREQUENCIES),
+    interval: z.number().int().min(1).max(365).default(1),
+  })
+  .nullable();
 
-export const createTodoSchema = z.object({
-  body: z.object({
-    title: z.string().min(1),
-    description: z.string().optional(),
-    projectId: z.string().min(1).optional(),
-    dueDate: z.string().datetime().optional(),
-    priority: prioritySchema.optional(),
-    tags: z.array(z.string()).optional(),
-  }),
-});
+const fields = {
+  title: requiredText(200),
+  description: text(5000).optional(),
+  projectId: objectId.nullable().optional(),
+  dueDate: isoDate.nullable().optional(),
+  priority: priority.optional(),
+  tags: tags.optional(),
+  recurrence: recurrence.optional(),
+};
+
+export const createTodoSchema = z.object({ body: z.object(fields) });
 
 export const listTodoSchema = z.object({
   query: z.object({
-    projectId: z.string().min(1).optional(),
-    status: z.enum(["todo", "completed"]).optional(),
-    from: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/)
-      .optional(),
-    to: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/)
-      .optional(),
+    projectId: z.union([objectId, z.literal("none")]).optional(),
+    status: z.enum(TODO_STATUSES).optional(),
+    from: z.iso.datetime({ offset: true }).optional(),
+    to: z.iso.datetime({ offset: true }).optional(),
+    search: text(100).optional(),
   }),
 });
 
-export const updateTodoSchema = z.object({
-  params: idParam,
-  body: z.object({
-    title: z.string().min(1),
-    description: z.string().optional(),
-    dueDate: z.string().datetime().optional(),
-    priority: prioritySchema.optional(),
-    tags: z.array(z.string()).optional(),
-  }),
+export const updateTodoSchema = params(todoParams).extend({
+  body: z.object({ ...fields, title: fields.title.optional() }),
 });
 
-export const toggleTodoSchema = z.object({
-  params: idParam,
-  body: z.object({
-    status: z.enum(["todo", "completed"]).optional(),
-  }),
+export const toggleTodoSchema = params(todoParams).extend({
+  body: z.object({ status: z.enum(TODO_STATUSES).optional() }),
 });
 
-export const deleteTodoSchema = z.object({
-  params: idParam,
-});
+export const todoSchema = params(todoParams);

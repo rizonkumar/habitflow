@@ -3,95 +3,55 @@ import {
   logIn,
   refreshSession,
   revokeRefresh,
-  searchUserByEmail,
   signUp,
+  updateProfile,
 } from "../services/authService.js";
-import { serializeUser } from "../serializers/userSerializer.js";
+import { serializeUser } from "../serializers/index.js";
 import { appConfig } from "../config/env.js";
+import { fail } from "../errors/appError.js";
+import { errors } from "../constants/errors.js";
+
+const REFRESH_COOKIE = "refreshToken";
 
 const cookieOptions = {
   httpOnly: true,
-  sameSite: "lax",
-  secure: appConfig.nodeEnv === "production",
-  path: "/",
+  sameSite: appConfig.cookieSameSite,
+  secure: appConfig.isProduction || appConfig.cookieSameSite === "none",
+  path: "/api/auth",
 };
 
-export const signUpController = async (req, res, next) => {
-  try {
-    const { user, tokens } = await signUp(req.validated.body);
-    res.cookie("refreshToken", tokens.refreshToken, {
-      ...cookieOptions,
-      maxAge: appConfig.refreshTokenTtlDays * 24 * 60 * 60 * 1000,
-    });
-    res.status(201).json({
-      user: serializeUser(user),
-      token: tokens.accessToken,
-    });
-  } catch (error) {
-    next(error);
-  }
+const startSession = (res, { user, tokens }, status = 200) => {
+  res.cookie(REFRESH_COOKIE, tokens.refreshToken, {
+    ...cookieOptions,
+    maxAge: appConfig.refreshTokenTtlDays * 24 * 60 * 60 * 1000,
+  });
+  res.status(status).json({ user: serializeUser(user), token: tokens.accessToken });
 };
 
-export const loginController = async (req, res, next) => {
-  try {
-    const { user, tokens } = await logIn(req.validated.body);
-    res.cookie("refreshToken", tokens.refreshToken, {
-      ...cookieOptions,
-      maxAge: appConfig.refreshTokenTtlDays * 24 * 60 * 60 * 1000,
-    });
-    res.json({
-      user: serializeUser(user),
-      token: tokens.accessToken,
-    });
-  } catch (error) {
-    next(error);
-  }
+export const signUpController = async (req, res) => {
+  startSession(res, await signUp(req.valid.body), 201);
 };
 
-export const currentUserController = async (req, res, next) => {
-  try {
-    const user = await getCurrentUser(req.userId);
-    res.json({ user: serializeUser(user) });
-  } catch (error) {
-    next(error);
-  }
+export const loginController = async (req, res) => {
+  startSession(res, await logIn(req.valid.body));
 };
 
-export const refreshSessionController = async (req, res, next) => {
-  try {
-    const token = req.cookies?.refreshToken;
-    if (!token) {
-      return res
-        .status(401)
-        .json({ error: { message: "Missing refresh token" } });
-    }
-    const { user, tokens } = await refreshSession(token);
-    res.cookie("refreshToken", tokens.refreshToken, {
-      ...cookieOptions,
-      maxAge: appConfig.refreshTokenTtlDays * 24 * 60 * 60 * 1000,
-    });
-    res.json({ user: serializeUser(user), token: tokens.accessToken });
-  } catch (error) {
-    next(error);
-  }
+export const refreshController = async (req, res) => {
+  const token = req.cookies?.[REFRESH_COOKIE];
+  if (!token) throw fail(errors.auth.missingToken);
+  startSession(res, await refreshSession(token));
 };
 
-export const logoutController = async (req, res, next) => {
-  try {
-    await revokeRefresh(req.userId);
-    res.clearCookie("refreshToken", { ...cookieOptions, maxAge: 0 });
-    res.status(204).send();
-  } catch (error) {
-    next(error);
-  }
+export const logoutController = async (req, res) => {
+  await revokeRefresh(req.userId);
+  res.clearCookie(REFRESH_COOKIE, cookieOptions);
+  res.status(204).end();
 };
 
-export const searchUserController = async (req, res, next) => {
-  try {
-    const { email } = req.validated.query;
-    const user = await searchUserByEmail(email);
-    res.json({ user });
-  } catch (error) {
-    next(error);
-  }
+export const meController = async (req, res) => {
+  res.json({ user: serializeUser(await getCurrentUser(req.userId)) });
+};
+
+export const updateMeController = async (req, res) => {
+  res.json({ user: serializeUser(await updateProfile(req.userId, req.valid.body)) });
 };

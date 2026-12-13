@@ -1,117 +1,70 @@
 import { z } from "zod";
+import { isoDate, objectId, params, requiredText, text } from "./common.js";
+import { HEALTH_TYPES, MEAL_TYPES, SLEEP_QUALITIES } from "../constants/enums.js";
 
-const logParam = z.object({ logId: z.string().min(1) });
+const amount = z.number().min(0).max(100000);
 
-const waterSchema = z.object({
-  type: z.literal("water"),
-  glasses: z.number().int().min(0),
-  milliliters: z.number().min(0).optional(),
-  date: z.string().datetime().optional(),
-});
+const shapes = {
+  water: {
+    glasses: z.number().int().min(0).max(50),
+    milliliters: amount.optional(),
+  },
+  gym: {
+    workoutType: requiredText(60),
+    durationMinutes: z.number().int().min(1).max(1440),
+    caloriesBurned: amount.optional(),
+    notes: text(500).optional(),
+  },
+  sleep: {
+    bedtime: isoDate,
+    wakeTime: isoDate,
+    quality: z.enum(SLEEP_QUALITIES),
+  },
+  diet: {
+    mealType: z.enum(MEAL_TYPES),
+    calories: amount,
+    protein: amount.optional(),
+    carbs: amount.optional(),
+    fat: amount.optional(),
+    description: text(500).optional(),
+  },
+  custom: {
+    name: requiredText(60),
+    value: z.number().min(-100000).max(100000),
+    unit: requiredText(20),
+  },
+};
 
-const gymSchema = z.object({
-  type: z.literal("gym"),
-  workoutType: z.string().min(1),
-  durationMinutes: z.number().min(0),
-  caloriesBurned: z.number().min(0).optional(),
-  notes: z.string().optional(),
-  date: z.string().datetime().optional(),
-});
+const createBody = z.discriminatedUnion(
+  "type",
+  HEALTH_TYPES.map((type) =>
+    z.object({ type: z.literal(type), date: isoDate.optional(), ...shapes[type] }),
+  ),
+);
 
-const sleepSchema = z.object({
-  type: z.literal("sleep"),
-  bedtime: z.string().datetime(),
-  wakeTime: z.string().datetime(),
-  quality: z.enum(["low", "good", "excellent"]),
-  date: z.string().datetime().optional(),
-});
+/** Updates accept any field of any type; the service keeps only the log's own. */
+const updateBody = z
+  .object(
+    Object.fromEntries(
+      Object.values(shapes)
+        .flatMap((shape) => Object.entries(shape))
+        .map(([key, schema]) => [key, schema.optional()]),
+    ),
+  )
+  .extend({ date: isoDate.optional() });
 
-const dietSchema = z.object({
-  type: z.literal("diet"),
-  mealType: z.enum(["breakfast", "lunch", "dinner", "snack"]),
-  calories: z.number().min(0),
-  protein: z.number().min(0).optional(),
-  carbs: z.number().min(0).optional(),
-  fat: z.number().min(0).optional(),
-  description: z.string().optional(),
-  date: z.string().datetime().optional(),
-});
+const logParams = { logId: objectId };
 
-const customSchema = z.object({
-  type: z.literal("custom"),
-  name: z.string().min(1),
-  value: z.number(),
-  unit: z.string().min(1),
-  date: z.string().datetime().optional(),
-});
-
-const healthLogBodySchema = z.discriminatedUnion("type", [
-  waterSchema,
-  gymSchema,
-  sleepSchema,
-  dietSchema,
-  customSchema,
-]);
-
-export const createHealthLogSchema = z.object({
-  body: healthLogBodySchema,
-});
+export const createHealthLogSchema = z.object({ body: createBody });
 
 export const listHealthLogsSchema = z.object({
   query: z.object({
-    type: z.enum(["water", "gym", "sleep", "diet", "custom"]).optional(),
-    from: z.string().datetime().optional(),
-    to: z.string().datetime().optional(),
+    type: z.enum(HEALTH_TYPES).optional(),
+    from: z.iso.datetime({ offset: true }).optional(),
+    to: z.iso.datetime({ offset: true }).optional(),
   }),
 });
 
-const waterUpdateSchema = z.object({
-  glasses: z.number().int().min(0).optional(),
-  milliliters: z.number().min(0).optional(),
-  date: z.string().datetime().optional(),
-});
+export const updateHealthLogSchema = params(logParams).extend({ body: updateBody });
 
-const gymUpdateSchema = z.object({
-  workoutType: z.string().min(1).optional(),
-  durationMinutes: z.number().min(0).optional(),
-  caloriesBurned: z.number().min(0).optional(),
-  notes: z.string().optional(),
-  date: z.string().datetime().optional(),
-});
-
-const sleepUpdateSchema = z.object({
-  bedtime: z.string().datetime().optional(),
-  wakeTime: z.string().datetime().optional(),
-  quality: z.enum(["low", "good", "excellent"]).optional(),
-  date: z.string().datetime().optional(),
-});
-
-const dietUpdateSchema = z.object({
-  mealType: z.enum(["breakfast", "lunch", "dinner", "snack"]).optional(),
-  calories: z.number().min(0).optional(),
-  protein: z.number().min(0).optional(),
-  carbs: z.number().min(0).optional(),
-  fat: z.number().min(0).optional(),
-  description: z.string().optional(),
-  date: z.string().datetime().optional(),
-});
-
-const customUpdateSchema = z.object({
-  name: z.string().min(1).optional(),
-  value: z.number().optional(),
-  unit: z.string().min(1).optional(),
-  date: z.string().datetime().optional(),
-});
-
-export const updateHealthLogSchema = z.object({
-  params: logParam,
-  body: z.union([
-    waterUpdateSchema,
-    gymUpdateSchema,
-    sleepUpdateSchema,
-    dietUpdateSchema,
-    customUpdateSchema,
-  ]),
-});
-
-export const deleteHealthLogSchema = z.object({ params: logParam });
+export const healthLogSchema = params(logParams);

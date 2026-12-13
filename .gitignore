@@ -41,3 +41,4 @@ frontend/.turbo/
 frontend/coverage/
 frontend/.env
 
+.playwright-mcp/

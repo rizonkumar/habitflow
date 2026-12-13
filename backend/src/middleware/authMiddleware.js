@@ -1,25 +1,17 @@
 import jwt from "jsonwebtoken";
-import { appError } from "../errors/appError.js";
+import { fail } from "../errors/appError.js";
+import { errors } from "../constants/errors.js";
 import { appConfig } from "../config/env.js";
-import { authErrors } from "../constants/authConstants.js";
 
 export const requireAuth = (req, _res, next) => {
-  const header = req.headers.authorization || "";
+  const header = req.headers.authorization ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-
-  if (!token) {
-    return next(
-      appError(authErrors.missingToken.status, authErrors.missingToken.message)
-    );
-  }
+  if (!token) return next(fail(errors.auth.missingToken));
 
   try {
-    const payload = jwt.verify(token, appConfig.jwtSecret);
-    req.userId = payload.sub;
+    req.userId = jwt.verify(token, appConfig.jwtSecret).sub;
     return next();
-  } catch (error) {
-    return next(
-      appError(authErrors.invalidToken.status, authErrors.invalidToken.message)
-    );
+  } catch {
+    return next(fail(errors.auth.invalidToken));
   }
 };

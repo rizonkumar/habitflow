@@ -1,57 +1,35 @@
 import { Streak } from "../models/streakModel.js";
+import { diffDays, toDayKey } from "../domain/dates.js";
 
-const startOfDay = (date) =>
-  new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
-  );
+/** Move the overall "active days" streak forward for a day with activity. */
+export const updateStreakOnActivity = async (userId, at = new Date()) => {
+  const today = toDayKey(at);
+  const streak = (await Streak.findOne({ userId })) ?? new Streak({ userId });
 
-export const updateStreakOnActivity = async (
-  userId,
-  activityDate = new Date()
-) => {
-  const today = startOfDay(new Date(activityDate));
+  const last = streak.lastActiveDate ? toDayKey(streak.lastActiveDate) : null;
+  if (last === today) return streak;
 
-  let streak = await Streak.findOne({ userId });
-  if (!streak) {
-    streak = await Streak.create({
-      userId,
-      currentStreak: 1,
-      longestStreak: 1,
-      lastActiveDate: today,
-    });
-    return streak;
-  }
-
-  const last = streak.lastActiveDate
-    ? startOfDay(new Date(streak.lastActiveDate))
-    : null;
-  if (last && last.getTime() === today.getTime()) {
-    return streak;
-  }
-
-  const diffDays = last
-    ? Math.floor((today - last) / (1000 * 60 * 60 * 24))
-    : null;
-  const currentStreak =
-    diffDays === 1 || diffDays === null ? streak.currentStreak + 1 : 1;
-  const longestStreak = Math.max(streak.longestStreak, currentStreak);
-
-  streak.currentStreak = currentStreak;
-  streak.longestStreak = longestStreak;
-  streak.lastActiveDate = today;
+  streak.currentStreak = last && diffDays(last, today) === 1 ? streak.currentStreak + 1 : 1;
+  streak.longestStreak = Math.max(streak.longestStreak, streak.currentStreak);
+  streak.lastActiveDate = new Date(`${today}T00:00:00.000Z`);
   await streak.save();
   return streak;
 };
 
-export const getUserStreak = async (userId) => {
-  let streak = await Streak.findOne({ userId });
+/**
+ * The user's streak as of now. A streak whose last active day is older than
+ * yesterday is reported as 0 rather than the stale stored number.
+ */
+export const getUserStreak = async (userId, now = new Date()) => {
+  const streak = await Streak.findOne({ userId });
   if (!streak) {
-    streak = await Streak.create({
-      userId,
-      currentStreak: 0,
-      longestStreak: 0,
-      lastActiveDate: null,
-    });
+    return { currentStreak: 0, longestStreak: 0, lastActiveDate: null };
   }
-  return streak;
+  const last = streak.lastActiveDate ? toDayKey(streak.lastActiveDate) : null;
+  const alive = last !== null && diffDays(last, toDayKey(now)) <= 1;
+  return {
+    currentStreak: alive ? streak.currentStreak : 0,
+    longestStreak: streak.longestStreak,
+    lastActiveDate: streak.lastActiveDate,
+  };
 };

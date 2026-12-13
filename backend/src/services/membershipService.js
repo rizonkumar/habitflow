@@ -1,213 +1,67 @@
-import { Project } from "../models/projectModel.js";
 import { User } from "../models/userModel.js";
-import { appError } from "../errors/appError.js";
-import { projectErrors } from "../constants/projectConstants.js";
+import { fail } from "../errors/appError.js";
+import { errors } from "../constants/errors.js";
+import { loadProject } from "./accessService.js";
 
-const VALID_ROLES = ["admin", "editor", "viewer"];
+const toMember = (member, user) => ({
+  userId: member.userId.toString(),
+  role: member.role,
+  name: user?.name ?? "Former member",
+  email: user?.email ?? "",
+  avatarUrl: user?.avatarUrl ?? "",
+});
 
-export const getUserRole = async (projectId, userId) => {
-  const project = await Project.findById(projectId);
-  if (!project) {
-    return null;
-  }
-  const member = project.members.find((m) => m.userId.toString() === userId);
-  return member?.role || null;
-};
+const adminCount = (project) => project.members.filter((member) => member.role === "admin").length;
 
-const ensureAdmin = async (project, actorId) => {
-  const actorMember = project.members.find(
-    (m) => m.userId.toString() === actorId
-  );
-  if (!actorMember || actorMember.role !== "admin") {
-    throw appError(
-      projectErrors.adminRequired.status,
-      projectErrors.adminRequired.message
-    );
-  }
+const findMember = (project, memberId) => {
+  const member = project.members.find((m) => m.userId.toString() === memberId);
+  if (!member) throw fail(errors.project.memberNotFound);
+  return member;
 };
 
 export const listMembers = async ({ projectId, actorId }) => {
-  const project = await Project.findById(projectId);
-  if (!project) {
-    throw appError(
-      projectErrors.notFound.status,
-      projectErrors.notFound.message
-    );
-  }
-
-  const actorMember = project.members.find(
-    (m) => m.userId.toString() === actorId
+  const { project, role } = await loadProject(projectId, actorId);
+  const users = await User.find(
+    { _id: { $in: project.members.map((m) => m.userId) } },
+    { name: 1, email: 1, avatarUrl: 1 },
   );
-  if (!actorMember) {
-    throw appError(
-      projectErrors.forbidden.status,
-      projectErrors.forbidden.message
-    );
-  }
-
-  const userIds = project.members.map((m) => m.userId);
-  const users = await User.find({ _id: { $in: userIds } }).select(
-    "name email avatarUrl"
-  );
-
-  const userMap = new Map(users.map((u) => [u.id, u]));
-
-  const membersWithDetails = project.members.map((m) => {
-    const user = userMap.get(m.userId.toString());
-    return {
-      userId: m.userId.toString(),
-      role: m.role,
-      name: user?.name || "Unknown",
-      email: user?.email || "",
-      avatarUrl: user?.avatarUrl || "",
-    };
-  });
-
-  return membersWithDetails;
-};
-
-export const addMember = async ({
-  projectId,
-  email,
-  role = "viewer",
-  actorId,
-}) => {
-  if (role && !VALID_ROLES.includes(role)) {
-    throw appError(
-      projectErrors.invalidRole.status,
-      projectErrors.invalidRole.message
-    );
-  }
-
-  const project = await Project.findById(projectId);
-  if (!project) {
-    throw appError(
-      projectErrors.notFound.status,
-      projectErrors.notFound.message
-    );
-  }
-
-  await ensureAdmin(project, actorId);
-
-  const user = await User.findOne({ email: email.toLowerCase().trim() });
-  if (!user) {
-    throw appError(
-      projectErrors.userNotFound.status,
-      projectErrors.userNotFound.message
-    );
-  }
-
-  const existingMember = project.members.find(
-    (m) => m.userId.toString() === user.id
-  );
-  if (existingMember) {
-    throw appError(
-      projectErrors.alreadyMember.status,
-      projectErrors.alreadyMember.message
-    );
-  }
-
-  project.members.push({ userId: user.id, role });
-  await project.save();
-
+  const byId = new Map(users.map((user) => [user.id, user]));
   return {
-    userId: user.id,
     role,
-    name: user.name,
-    email: user.email,
-    avatarUrl: user.avatarUrl || "",
+    members: project.members.map((member) => toMember(member, byId.get(member.userId.toString()))),
   };
 };
 
-export const updateMemberRole = async ({
-  projectId,
-  memberId,
-  role,
-  actorId,
-}) => {
-  if (!VALID_ROLES.includes(role)) {
-    throw appError(
-      projectErrors.invalidRole.status,
-      projectErrors.invalidRole.message
-    );
+export const addMember = async ({ projectId, email, role, actorId }) => {
+  const { project } = await loadProject(projectId, actorId, "admin");
+  const user = await User.findOne({ email });
+  if (!user) throw fail(errors.project.userNotFound);
+  if (project.members.some((m) => m.userId.toString() === user.id)) {
+    throw fail(errors.project.alreadyMember);
   }
-
-  const project = await Project.findById(projectId);
-  if (!project) {
-    throw appError(
-      projectErrors.notFound.status,
-      projectErrors.notFound.message
-    );
-  }
-
-  await ensureAdmin(project, actorId);
-
-  const memberIndex = project.members.findIndex(
-    (m) => m.userId.toString() === memberId
-  );
-  if (memberIndex === -1) {
-    throw appError(
-      projectErrors.memberNotFound.status,
-      projectErrors.memberNotFound.message
-    );
-  }
-
-  const currentRole = project.members[memberIndex].role;
-  if (currentRole === "admin" && role !== "admin") {
-    const adminCount = project.members.filter((m) => m.role === "admin").length;
-    if (adminCount <= 1) {
-      throw appError(
-        projectErrors.cannotRemoveSelf.status,
-        "Cannot demote the last admin"
-      );
-    }
-  }
-
-  project.members[memberIndex].role = role;
+  project.members.push({ userId: user._id, role });
   await project.save();
+  return toMember({ userId: user._id, role }, user);
+};
 
-  const user = await User.findById(memberId).select("name email avatarUrl");
-  return {
-    userId: memberId,
-    role,
-    name: user?.name || "Unknown",
-    email: user?.email || "",
-    avatarUrl: user?.avatarUrl || "",
-  };
+export const updateMemberRole = async ({ projectId, memberId, role, actorId }) => {
+  const { project } = await loadProject(projectId, actorId, "admin");
+  const member = findMember(project, memberId);
+  if (member.role === "admin" && role !== "admin" && adminCount(project) <= 1) {
+    throw fail(errors.project.lastAdmin);
+  }
+  member.role = role;
+  await project.save();
+  const user = await User.findById(memberId);
+  return toMember(member, user);
 };
 
 export const removeMember = async ({ projectId, memberId, actorId }) => {
-  const project = await Project.findById(projectId);
-  if (!project) {
-    throw appError(
-      projectErrors.notFound.status,
-      projectErrors.notFound.message
-    );
+  const { project } = await loadProject(projectId, actorId, "admin");
+  const member = findMember(project, memberId);
+  if (member.role === "admin" && adminCount(project) <= 1) {
+    throw fail(errors.project.lastAdmin);
   }
-
-  await ensureAdmin(project, actorId);
-
-  const memberIndex = project.members.findIndex(
-    (m) => m.userId.toString() === memberId
-  );
-  if (memberIndex === -1) {
-    throw appError(
-      projectErrors.memberNotFound.status,
-      projectErrors.memberNotFound.message
-    );
-  }
-
-  const memberRole = project.members[memberIndex].role;
-  if (memberRole === "admin") {
-    const adminCount = project.members.filter((m) => m.role === "admin").length;
-    if (adminCount <= 1) {
-      throw appError(
-        projectErrors.cannotRemoveSelf.status,
-        projectErrors.cannotRemoveSelf.message
-      );
-    }
-  }
-
-  project.members.splice(memberIndex, 1);
+  project.members = project.members.filter((m) => m.userId.toString() !== memberId);
   await project.save();
 };
