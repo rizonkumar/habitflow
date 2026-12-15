@@ -24,7 +24,7 @@ const QUESTIONS = [
   {
     question: "What is it built with?",
     answer:
-      "Next.js 16 and React 19 on the front, with TanStack Query and Zod. An Express 5 API on MongoDB behind it, with JWT sessions that rotate.",
+      "Next.js 16 and React 19 on the front, with TanStack Query and Zod. An Express 5 API on MongoDB behind it, with short-lived JWT sessions.",
   },
 ];
 
