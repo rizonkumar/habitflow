@@ -54,6 +54,14 @@
     {
       "key": "memberId",
       "value": ""
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
     }
   ],
   "item": [
@@ -83,7 +91,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Ada Lovelace\",\n  \"email\": \"ada@example.com\",\n  \"password\": \"***REMOVED***\"\n}"
+              "raw": "{\n  \"name\": \"Ada Lovelace\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
             }
           },
           "event": [
@@ -125,7 +133,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"demo@habitflow.app\",\n  \"password\": \"***REMOVED***\"\n}"
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
             }
           },
           "event": [

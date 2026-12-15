@@ -42,3 +42,6 @@ frontend/coverage/
 frontend/.env
 
 .playwright-mcp/
+
+# local-only dev data seeding (never commit)
+backend/scripts/seed.js
